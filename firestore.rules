@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ------------------------------ helpers ------------------------------ */
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Ids of requests / connections / chats are "<uidA>_<uidB>" – the caller must be one of the two.
+    function inPair(pairId) {
+      return signedIn() && pairId.split('_').size() == 2 && request.auth.uid in pairId.split('_');
+    }
+    function connected(a, b) {
+      return exists(/databases/$(database)/documents/connections/$(a + '_' + b))
+          || exists(/databases/$(database)/documents/connections/$(b + '_' + a));
+    }
+
+    function validUser(d) {
+      return d.keys().hasOnly(['username', 'usernameLower', 'profilePicture', 'bio', 'createdAt', 'lastSeen', 'online'])
+        && d.username is string && d.username.matches('^[A-Za-z0-9_.]{3,20}$')
+        && d.usernameLower == d.username.lower()
+        && d.profilePicture is string && (d.profilePicture == '' || d.profilePicture.matches('^https://.*'))
+        && d.bio is string && d.bio.size() <= 150
+        && d.lastSeen is timestamp
+        && d.online is bool;
+    }
+    function reservedBy(name, uid) {
+      return getAfter(/databases/$(database)/documents/usernames/$(name)).data.uid == uid;
+    }
+
+    /* ------------------------------- users ------------------------------- */
+    // Public profile. Phone numbers are NOT stored here (see userPrivate).
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid)
+        && validUser(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && reservedBy(request.resource.data.usernameLower, uid);
+      allow update: if isOwner(uid)
+        && validUser(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.usernameLower == resource.data.usernameLower
+            || reservedBy(request.resource.data.usernameLower, uid));
+      allow delete: if false;
+    }
+
+    // Username → uid reservation (guarantees unique usernames)
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_.]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Private info – only the owner can ever read it
+    match /userPrivate/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['phoneNumber', 'updatedAt'])
+        && request.resource.data.phoneNumber == request.auth.token.phone_number;
+      allow delete: if false;
+    }
+
+    /* --------------------------- follow requests -------------------------- */
+    // id = "<senderId>_<receiverId>"
+    match /followRequests/{reqId} {
+      allow get, delete: if inPair(reqId);
+      allow list: if signedIn()
+        && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+
+      allow create: if signedIn()
+        && reqId == request.auth.uid + '_' + request.resource.data.receiverId
+        && request.resource.data.keys().hasOnly(['senderId', 'receiverId', 'status', 'createdAt'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.receiverId is string
+        && request.resource.data.receiverId != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.receiverId));
+
+      // Only the RECEIVER can accept/reject, only while pending, and only the status may change
+      allow update: if signedIn()
+        && resource.data.receiverId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['accepted', 'rejected'];
+    }
+
+    /* ------------------------------ connections --------------------------- */
+    // id = "<followerId>_<followedId>", created by the receiver in the same batch that accepts the request
+    match /connections/{connId} {
+      allow get, delete: if inPair(connId);
+      allow list: if signedIn()
+        && (resource.data.user1 == request.auth.uid || resource.data.user2 == request.auth.uid);
+
+      allow create: if signedIn()
+        && connId == request.resource.data.user1 + '_' + request.resource.data.user2
+        && request.resource.data.keys().hasOnly(['user1', 'user2', 'createdAt'])
+        && request.resource.data.user2 == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/followRequests/$(connId)).data.senderId == request.resource.data.user1
+        && get(/databases/$(database)/documents/followRequests/$(connId)).data.receiverId == request.auth.uid
+        && get(/databases/$(database)/documents/followRequests/$(connId)).data.status == 'pending'
+        && getAfter(/databases/$(database)/documents/followRequests/$(connId)).data.status == 'accepted';
+      allow update: if false;
+    }
+
+    /* --------------------------------- chats ------------------------------ */
+    // id = sorted "<uidA>_<uidB>"
+    match /chats/{chatId} {
+      allow get: if inPair(chatId);
+      allow list: if signedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if inPair(chatId)
+        && request.resource.data.keys().hasOnly(['participants', 'createdAt', 'updatedAt', 'lastMessage', 'unread', 'typing'])
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] == chatId.split('_')[0]
+        && request.resource.data.participants[1] == chatId.split('_')[1]
+        && connected(chatId.split('_')[0], chatId.split('_')[1]);
+
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt', 'unread', 'typing']);
+
+      allow delete: if false;
+    }
+
+    /* -------------------------------- messages ---------------------------- */
+    match /messages/{chatId}/items/{msgId} {
+      allow read: if inPair(chatId);
+
+      // Sender must be a participant AND the two users must be connected
+      allow create: if inPair(chatId)
+        && connected(chatId.split('_')[0], chatId.split('_')[1])
+        && request.resource.data.keys().hasOnly(['senderId', 'text', 'imageUrl', 'timestamp', 'seen'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && request.resource.data.imageUrl is string
+        && (request.resource.data.imageUrl == '' || request.resource.data.imageUrl.matches('^https://.*'))
+        && (request.resource.data.text.size() > 0 || request.resource.data.imageUrl.size() > 0)
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.seen == false;
+
+      // Only the RECEIVER may flip "seen" to true (read receipt) – nothing else can change
+      allow update: if inPair(chatId)
+        && resource.data.senderId != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+        && request.resource.data.seen == true;
+
+      // Users can delete only their own messages
+      allow delete: if inPair(chatId) && resource.data.senderId == request.auth.uid;
+    }
+
+    // Everything else is closed
+    match /{document=**} { allow read, write: if false; }
+  }
+}

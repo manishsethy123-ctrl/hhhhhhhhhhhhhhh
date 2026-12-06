@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f4fa">
+  <title>CHATLY</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // apply saved theme before first paint (no flash)
+    try { if (localStorage.getItem("chatly-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
+  <!-- One place to change the Firebase SDK version -->
+  <script type="importmap">
+  {
+    "imports": {
+      "firebase/app": "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js",
+      "firebase/auth": "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js",
+      "firebase/firestore": "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js",
+      "firebase/storage": "https://www.gstatic.com/firebasejs/12.0.0/firebase-storage.js"
+    }
+  }
+  </script>
+</head>
+<body>
+
+<!-- ============================ ICON SPRITE ============================ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-check-double" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13l4.5 4.5L15.5 8"/><path d="M11 16.5l1 1L22 8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============================ LOADING ============================ -->
+<div id="screen-loading" class="screen active">
+  <div class="loader-brand"><span class="logo-mark">C</span><span class="spinner"></span></div>
+</div>
+
+<!-- ============================ AUTH ============================ -->
+<div id="screen-auth" class="screen">
+  <div class="auth-shell">
+    <aside class="auth-brand">
+      <div class="brand-row"><span class="logo-mark">C</span><span class="brand-name">CHATLY</span></div>
+      <h1>Talk to the people you actually follow.</h1>
+      <p>Private conversations that start only when both sides say yes. No strangers, no spam.</p>
+      <div class="demo-chat" aria-hidden="true">
+        <div class="demo-msg in" style="--d:0s">Did the request go through?</div>
+        <div class="demo-msg out" style="--d:.7s">Just accepted 🎉</div>
+        <div class="demo-msg in" style="--d:1.4s">Now we can talk 👋</div>
+        <div class="demo-msg out" style="--d:2.1s">Seen ✓✓</div>
+      </div>
+    </aside>
+
+    <main class="auth-card-wrap">
+      <div id="config-banner" class="config-banner" hidden>
+        <strong>Firebase isn't configured yet.</strong> Open <code>firebase-config.js</code> and paste your web-app keys (README → step 2).
+      </div>
+      <div class="auth-card">
+        <div class="brand-row mobile-only"><span class="logo-mark">C</span><span class="brand-name">CHATLY</span></div>
+
+        <section id="phone-step">
+          <h2>Sign in with your phone</h2>
+          <p class="muted">We'll text you a 6-digit code. New here? Your account is created automatically.</p>
+          <form id="phone-form" novalidate>
+            <label for="phone-input">Phone number</label>
+            <div class="phone-field">
+              <select id="country-select" aria-label="Country code"></select>
+              <input id="phone-input" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="98765 43210" required>
+            </div>
+            <button id="send-otp-btn" class="btn btn-primary btn-block btn-lg" type="submit"><span class="btn-label">Send verification code</span></button>
+          </form>
+          <p class="fine">Protected by reCAPTCHA. Standard SMS rates may apply.</p>
+        </section>
+
+        <section id="otp-step" hidden>
+          <h2>Enter the code</h2>
+          <p class="muted">Sent to <strong id="otp-phone-label"></strong></p>
+          <form id="otp-form" novalidate>
+            <div class="otp-inputs" role="group" aria-label="6-digit verification code">
+              <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1">
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Digit 2">
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Digit 3">
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Digit 4">
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Digit 5">
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+            </div>
+            <button id="verify-btn" class="btn btn-primary btn-block btn-lg" type="submit"><span class="btn-label">Verify and continue</span></button>
+          </form>
+          <div class="otp-links">
+            <button id="resend-btn" class="link-btn" type="button" disabled>Resend code</button>
+            <button id="change-number" class="link-btn" type="button">Change number</button>
+          </div>
+        </section>
+      </div>
+      <div id="recaptcha-holder"></div>
+    </main>
+  </div>
+</div>
+
+<!-- ============================ PROFILE SETUP ============================ -->
+<div id="screen-setup" class="screen">
+  <div class="setup-wrap">
+    <form id="profile-setup-form" class="auth-card setup-card" novalidate>
+      <div class="brand-row"><span class="logo-mark">C</span><span class="brand-name">CHATLY</span></div>
+      <h2>Create your profile</h2>
+      <p class="muted">This is what people see when they find you.</p>
+      <div class="avatar-picker">
+        <div class="js-preview avatar-preview"></div>
+        <label class="btn btn-ghost btn-sm">
+          <svg class="icon"><use href="#i-camera"/></svg> Add photo
+          <input class="js-file" type="file" accept="image/*" hidden>
+        </label>
+      </div>
+      <label>Username</label>
+      <input class="js-username input" type="text" placeholder="e.g. riya_k" minlength="3" maxlength="20" autocomplete="off" autocapitalize="none" required>
+      <small class="hint">3–20 characters: letters, numbers, dot, underscore.</small>
+      <label>Bio <span class="count js-bio-count">0/150</span></label>
+      <textarea class="js-bio input" rows="3" maxlength="150" placeholder="A line about you (optional)"></textarea>
+      <button class="js-submit btn btn-primary btn-block btn-lg" type="submit"><span class="btn-label">Start chatting</span></button>
+    </form>
+  </div>
+</div>
+
+<!-- ============================ ERROR ============================ -->
+<div id="screen-error" class="screen">
+  <div class="setup-wrap">
+    <div class="auth-card center">
+      <h2>We couldn't load your account</h2>
+      <p id="error-text" class="muted"></p>
+      <div class="row-gap">
+        <button id="error-retry" class="btn btn-primary">Try again</button>
+        <button id="error-logout" class="btn btn-ghost">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ APP ============================ -->
+<div id="screen-app" class="screen">
+  <div id="app" class="app">
+
+    <!-- left sidebar / mobile bottom bar -->
+    <aside class="rail">
+      <button id="rail-profile" class="rail-avatar" title="My profile" aria-label="My profile"></button>
+      <nav class="rail-nav" aria-label="Main">
+        <button class="nav-btn active" data-nav="chats" title="Chats"><svg class="icon"><use href="#i-chat"/></svg><span class="nav-label">Chats</span><span class="badge" data-badge="chats" hidden>0</span></button>
+        <button class="nav-btn" data-nav="requests" title="Follow requests"><svg class="icon"><use href="#i-user-plus"/></svg><span class="nav-label">Requests</span><span class="badge" data-badge="requests" hidden>0</span></button>
+        <button class="nav-btn" data-nav="search" title="Search users"><svg class="icon"><use href="#i-search"/></svg><span class="nav-label">Search</span></button>
+        <button class="nav-btn" data-nav="settings" title="Settings"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></button>
+      </nav>
+      <div class="rail-bottom">
+        <button id="theme-toggle" class="nav-btn" title="Toggle dark mode" aria-label="Toggle dark mode"><svg class="icon theme-moon"><use href="#i-moon"/></svg><svg class="icon theme-sun"><use href="#i-sun"/></svg></button>
+        <button id="logout-btn" class="nav-btn" title="Log out" aria-label="Log out"><svg class="icon"><use href="#i-logout"/></svg></button>
+      </div>
+    </aside>
+
+    <!-- middle panel -->
+    <section class="panel">
+      <div id="view-chats" class="view active">
+        <header class="panel-head"><h2>Chats</h2></header>
+        <div class="field-search"><svg class="icon"><use href="#i-search"/></svg><input id="chat-filter" type="search" placeholder="Filter conversations" autocomplete="off"></div>
+        <div id="chat-list" class="list"></div>
+      </div>
+
+      <div id="view-requests" class="view">
+        <header class="panel-head"><h2>Follow requests</h2></header>
+        <div id="follow-tabs" class="tabs">
+          <button class="tab active" data-tab="requests">Requests <span id="tab-badge-requests" class="badge inline" hidden>0</span></button>
+          <button class="tab" data-tab="following">Following</button>
+          <button class="tab" data-tab="followers">Followers</button>
+        </div>
+        <div id="follow-content" class="list"></div>
+      </div>
+
+      <div id="view-search" class="view">
+        <header class="panel-head"><h2>Search users</h2></header>
+        <form id="search-form" class="field-search"><svg class="icon"><use href="#i-search"/></svg><input id="search-input" type="search" placeholder="Search by username" autocomplete="off" autocapitalize="none"></form>
+        <div id="search-results" class="list"></div>
+      </div>
+
+      <div id="view-settings" class="view">
+        <header class="panel-head"><h2>Settings</h2></header>
+        <div class="list settings">
+          <div class="settings-me">
+            <button id="settings-avatar-btn" class="plain" aria-label="View my profile"><span id="settings-avatar"></span></button>
+            <div><strong id="settings-name"></strong><small id="settings-phone" class="muted"></small></div>
+          </div>
+          <div class="stats"><div><strong id="stat-followers">0</strong><span>Followers</span></div><div><strong id="stat-following">0</strong><span>Following</span></div></div>
+
+          <h5 class="section-title">Edit profile</h5>
+          <form id="profile-edit-form" class="stack" novalidate>
+            <div class="avatar-picker">
+              <div class="js-preview avatar-preview"></div>
+              <label class="btn btn-ghost btn-sm"><svg class="icon"><use href="#i-camera"/></svg> Change photo<input class="js-file" type="file" accept="image/*" hidden></label>
+            </div>
+            <label>Username</label>
+            <input class="js-username input" type="text" minlength="3" maxlength="20" autocomplete="off" autocapitalize="none" required>
+            <label>Bio <span class="count js-bio-count">0/150</span></label>
+            <textarea class="js-bio input" rows="3" maxlength="150" placeholder="A line about you"></textarea>
+            <button class="js-submit btn btn-primary" type="submit"><span class="btn-label">Save changes</span></button>
+          </form>
+
+          <h5 class="section-title">Preferences</h5>
+          <div class="pref"><div><strong>Dark mode</strong><small class="muted">Easier on the eyes at night</small></div><label class="switch"><input id="dark-switch" type="checkbox"><span></span></label></div>
+          <div class="pref"><div><strong>Desktop notifications</strong><small class="muted">Alerts when the tab is in the background</small></div><button id="notif-btn" class="btn btn-ghost btn-sm" type="button">Enable</button></div>
+
+          <button id="settings-logout" class="btn btn-danger-ghost btn-block" type="button"><svg class="icon"><use href="#i-logout"/></svg> Log out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- conversation -->
+    <main id="chat-pane" class="chat-pane">
+      <div id="chat-empty" class="chat-empty">
+        <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h3>Pick a conversation</h3>
+        <p>Choose someone from your list, or search for a username to send a follow request.</p>
+      </div>
+
+      <div id="chat-room" class="chat-room" hidden>
+        <header class="chat-head">
+          <button id="chat-back" class="icon-btn back-btn" aria-label="Back to chats"><svg class="icon"><use href="#i-back"/></svg></button>
+          <button id="chat-peer" class="chat-peer" aria-label="View profile">
+            <span id="chat-peer-avatar"></span>
+            <span class="chat-peer-text"><strong id="chat-peer-name"></strong><small id="chat-peer-status"></small></span>
+          </button>
+        </header>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="upload-bar" class="upload-bar" hidden><span class="spinner sm"></span> Sending photo…</div>
+        <div id="composer-blocked" class="composer-blocked" hidden><svg class="icon"><use href="#i-shield"/></svg><span id="composer-blocked-text"></span></div>
+        <div id="composer" class="composer">
+          <div id="emoji-panel" class="emoji-panel" hidden></div>
+          <button id="emoji-btn" class="icon-btn" type="button" aria-label="Emoji"><svg class="icon"><use href="#i-smile"/></svg></button>
+          <button id="attach-btn" class="icon-btn" type="button" aria-label="Send a photo"><svg class="icon"><use href="#i-image"/></svg></button>
+          <input id="image-input" type="file" accept="image/*" hidden>
+          <textarea id="msg-input" rows="1" placeholder="Write a message" maxlength="2000" aria-label="Message"></textarea>
+          <button id="send-btn" class="send-btn" type="button" aria-label="Send message"><svg class="icon"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============================ MODALS ============================ -->
+<div id="profile-modal" class="modal" role="dialog" aria-modal="true" aria-label="Profile">
+  <div class="modal-card">
+    <button class="icon-btn modal-x" data-close-modal aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+    <div id="profile-modal-body"></div>
+  </div>
+</div>
+
+<div id="confirm-modal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal-card small">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text" class="muted"></p>
+    <div class="row-gap end"><button id="confirm-cancel" class="btn btn-ghost">Cancel</button><button id="confirm-ok" class="btn btn-primary">Confirm</button></div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" role="dialog" aria-label="Image preview"><img id="lightbox-img" alt="Full-size shared image"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script type="module" src="script.js"></script>
+</body>
+</html>
